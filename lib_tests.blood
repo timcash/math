@@ -1,0 +1,87 @@
+namespace math
+
+test "a fitted line predicts a point outside the sample" {
+    let line = fit_line([
+        Point { x: 0.0, y: 1.0 },
+        Point { x: 1.0, y: 3.0 },
+        Point { x: 2.0, y: 5.0 },
+        Point { x: 3.0, y: 7.0 },
+    ])?
+    assert line.slope == 2.0
+    assert line.intercept == 1.0
+    assert predict(line, 4.0) == 9.0
+}
+
+test "a noisy sample uses the middle point as well as the endpoints" {
+    let line = fit_line([
+        Point { x: -1.0, y: 4.0 },
+        Point { x: 0.0, y: 1.0 },
+        Point { x: 1.0, y: 0.0 },
+    ])?
+    assert line.slope == -2.0
+    let error = line.intercept - 5.0 / 3.0
+    assert error > -1e-12 && error < 1e-12
+}
+
+test "large x offsets preserve a small difference" {
+    let line = fit_line([
+        Point { x: 1e12, y: 3.0 },
+        Point { x: 1e12 + 1.0, y: 3.5 },
+    ])?
+    assert line.slope == 0.5
+    assert predict(line, 1e12 + 2.0) == 4.0
+}
+
+test "horizontal data gives a zero slope" {
+    let line = fit_line([Point { x: -3.0, y: 2.0 }, Point { x: 4.0, y: 2.0 }])?
+    assert line.slope == 0.0
+    assert predict(line, 100.0) == 2.0
+}
+
+test "a single point cannot determine a line" {
+    let rejected = try {
+        let _ = fit_line([Point { x: 1.0, y: 3.0 }])?
+        false
+    } catch {
+        TooFewPoints { count } => count == 1
+        ConstantX {} => false
+        OutOfRange {} => false
+    }
+    assert rejected
+}
+
+test "a vertical line has no finite slope" {
+    let rejected = try {
+        let _ = fit_line([Point { x: 2.0, y: 1.0 }, Point { x: 2.0, y: 5.0 }])?
+        false
+    } catch {
+        TooFewPoints { .. } => false
+        ConstantX {} => true
+        OutOfRange {} => false
+    }
+    assert rejected
+}
+
+test "non-finite coordinates are rejected" {
+    let rejected = try {
+        let _ = fit_line([Point { x: 0.0, y: 1.0 }, Point { x: 1.0, y: std.f64.INFINITY }])?
+        false
+    } catch {
+        TooFewPoints { .. } => false
+        ConstantX {} => false
+        OutOfRange {} => true
+    }
+    assert rejected
+}
+
+test "distinct x values can be too close for squared differences to resolve" {
+    let rejected = try {
+        let _ = fit_line([Point { x: 0.0, y: 0.0 }, Point { x: 1e-200, y: 1.0 }])?
+        false
+    } catch {
+        TooFewPoints { .. } => false
+        ConstantX {} => false
+        OutOfRange {} => true
+    }
+    assert rejected
+}

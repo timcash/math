@@ -1,0 +1,15 @@
+namespace math.demo
+
+pub fn main() needs { std.sys.Stdio } fails {
+    math.TooFewPoints, math.ConstantX, math.OutOfRange, std.sys.IoError,
+} {
+    let line = math.fit_line([
+        math.Point { x: 0.0, y: 1.0 },
+        math.Point { x: 1.0, y: 3.0 },
+        math.Point { x: 2.0, y: 5.0 },
+        math.Point { x: 3.0, y: 7.0 },
+    ])?
+    let y = math.predict(line, 4.0)
+    std.sys.Stdio.write_out("Fit: y = ${line.slope}x + ${line.intercept}\n")?
+    std.sys.Stdio.write_out("Prediction at x = 4: ${y}\n")?
+}

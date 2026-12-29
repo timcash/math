@@ -1,0 +1,78 @@
+namespace math
+
+@derive(Copy)
+pub struct Point {
+    pub x: f64
+    pub y: f64
+}
+
+@derive(Copy)
+pub struct Line {
+    pub slope: f64
+    pub intercept: f64
+}
+
+@derive(Copy, Eq, Show)
+pub struct TooFewPoints {
+    pub count: u64
+}
+
+@derive(Copy, Eq, Show)
+pub struct ConstantX {}
+
+@derive(Copy, Eq, Show)
+pub struct OutOfRange {}
+
+// Fit y = slope * x + intercept by ordinary least squares.
+@budget(max_heap_allocs: 0)
+pub fn fit_line(points: [Point]) -> Line fails { TooFewPoints, ConstantX, OutOfRange } {
+    let n = points.len()
+    if n < 2 {
+        fail TooFewPoints { count: n }
+    }
+
+    // Work relative to the first point so a large common offset doesn't
+    // dominate the sums when observations are close together.
+    let origin = points[0]
+    let sum_x: f64 = 0.0
+    let sum_y: f64 = 0.0
+    let constant_x = true
+    for i in 0..n {
+        if points[i].x != origin.x {
+            constant_x = false
+        }
+        sum_x += points[i].x - origin.x
+        sum_y += points[i].y - origin.y
+    }
+    if !std.f64.is_finite(sum_x) || !std.f64.is_finite(sum_y) {
+        fail OutOfRange {}
+    }
+    if constant_x {
+        fail ConstantX {}
+    }
+    let mean_x = sum_x / n.to_f64()
+    let mean_y = sum_y / n.to_f64()
+
+    let xx: f64 = 0.0
+    let xy: f64 = 0.0
+    for i in 0..n {
+        let dx = (points[i].x - origin.x) - mean_x
+        let dy = (points[i].y - origin.y) - mean_y
+        xx += dx * dx
+        xy += dx * dy
+    }
+    if xx == 0.0 || !std.f64.is_finite(xx) || !std.f64.is_finite(xy) {
+        fail OutOfRange {}
+    }
+
+    let slope = xy / xx
+    let intercept = (origin.y - slope * origin.x) + (mean_y - slope * mean_x)
+    if !std.f64.is_finite(slope) || !std.f64.is_finite(intercept) {
+        fail OutOfRange {}
+    }
+    Line { slope, intercept }
+}
+
+pub fn predict(line: Line, x: f64) -> f64 {
+    line.slope * x + line.intercept
+}
